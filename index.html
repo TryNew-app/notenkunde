@@ -213,6 +213,25 @@ legend{ font-size:.8rem; font-weight:600; color:var(--muted); text-transform:upp
   #play{ display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:14px; align-items:start; }
   #play .card{ margin-bottom:0; }
 }
+/* Noten schreiben */
+.taskbar{ display:flex; align-items:baseline; justify-content:center; gap:6px 14px; flex-wrap:wrap; padding:8px 8px 0; }
+.task-label{ color:var(--muted); font-size:.95rem; }
+.task-name{ font-size:2.1rem; font-weight:800; color:var(--accent); line-height:1.1; }
+.task-clef{ color:var(--muted); font-size:.95rem; }
+#staff.writing{ cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+#staff .note.placed{ color:var(--accent); }
+#staff .note.ghost{ opacity:.3; }
+.write-hint{ margin:2px 0 6px; font-size:.95rem; color:var(--muted); }
+.arrows{ display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.arrows button{ min-height:50px; border:2px solid var(--line); background:var(--card); border-radius:12px; font-size:1.25rem; }
+.arrows button:disabled{ opacity:.55; cursor:default; }
+#writeAccs button svg{ display:block; height:34px; width:auto; }
+
+/* Breite Bildschirme: Einstellungen zweispaltig, damit die Aufgabe nicht nach unten rutscht */
+@media (min-width:860px){
+  .settings-body{ display:grid; grid-template-columns:1fr 1fr; column-gap:28px; }
+  .settings-body fieldset:first-child{ grid-column:1 / -1; }
+}
 #intro, #result{ max-width:560px; margin-left:auto; margin-right:auto; }
 
 /* Spielmodus: Lernmodus oben, die beiden anderen darunter */
@@ -250,6 +269,13 @@ legend{ font-size:.8rem; font-weight:600; color:var(--muted); text-transform:upp
           <label><input type="radio" name="mode" value="lern"><span>Lernmodus (20 Aufgaben)</span></label>
           <label><input type="radio" name="mode" value="zeit"><span>Zeitrennen (60 Sekunden)</span></label>
           <label><input type="radio" name="mode" value="survival"><span>Überlebensmodus (3 Leben)</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Aufgabenstellung</legend>
+        <div class="seg">
+          <label><input type="radio" name="task" value="benennen"><span>Noten benennen</span></label>
+          <label><input type="radio" name="task" value="schreiben"><span>Noten schreiben</span></label>
         </div>
       </fieldset>
       <fieldset>
@@ -294,11 +320,17 @@ legend{ font-size:.8rem; font-weight:600; color:var(--muted); text-transform:upp
 
   <div id="play">
     <section class="card stage">
+      <div id="taskBar" class="taskbar" hidden>
+        <span class="task-label">Schreibe die Note</span>
+        <span class="task-name" id="taskName"></span>
+        <span class="task-clef" id="taskClef"></span>
+      </div>
       <svg id="staff" viewBox="0 20 360 225" role="img" aria-label="Notensystem mit einer Note"></svg>
       <div id="feedback" class="feedback idle" aria-live="polite">Welche Note ist das?</div>
     </section>
 
     <section class="card answer">
+      <div id="namePanel">
       <input id="answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
              placeholder="z. B. dis1" aria-label="Notenname">
 
@@ -313,6 +345,20 @@ legend{ font-size:.8rem; font-weight:600; color:var(--muted); text-transform:upp
       <div>
         <div class="pick-label">Oktavlage</div>
         <div class="pick octs" id="pickOcts"></div>
+      </div>
+      </div>
+
+      <div id="writePanel" hidden>
+        <p class="write-hint">Tippe auf die Stelle im Notensystem, an der die Note stehen soll. Mit ▲ ▼ (oder den Pfeiltasten) kannst du sie verschieben.</p>
+        <div id="writeAccBlock">
+          <div class="pick-label">Vorzeichen</div>
+          <div class="pick accs" id="writeAccs"></div>
+        </div>
+        <div class="pick-label">Note verschieben</div>
+        <div class="arrows">
+          <button type="button" id="upBtn" aria-label="Note eine Stufe höher">▲</button>
+          <button type="button" id="downBtn" aria-label="Note eine Stufe tiefer">▼</button>
+        </div>
       </div>
 
       <div class="actions">
@@ -352,6 +398,7 @@ const CLEFS = {
 const VZ_NAME    = { ohne:'ohne Vorzeichen', kreuz:'mit Kreuzen', be:'mit Been', alle:'Kreuze und Been gemischt' };
 const RANGE_NAME = { system:'im Notensystem', alle:'alle Töne' };
 const MODE_NAME  = { lern:'Lernmodus', zeit:'Zeitrennen', survival:'Überlebensmodus' };
+const TASK_NAME  = { benennen:'Noten benennen', schreiben:'Noten schreiben' };
 const ZEIT_MS = 60000;   // Dauer des Zeitrennens
 const LIVES   = 3;       // Leben im Überlebensmodus
 
@@ -359,9 +406,9 @@ const LIVES   = 3;       // Leben im Überlebensmodus
    Einstellungen – werden NICHT gespeichert. Beim Schließen oder Neuladen
    der Seite ist alles weg (auch die Rekorde).
 ------------------------------------------------------------------- */
-const settings = { mode:'lern', clef:'violin', vz:'ohne', range:'system', n:20 };
+const settings = { mode:'lern', task:'benennen', clef:'violin', vz:'ohne', range:'system', n:20 };
 const VALID = {
-  mode:['lern','zeit','survival'], clef:['violin','bass','mix'],
+  mode:['lern','zeit','survival'], task:['benennen','schreiben'], clef:['violin','bass','mix'],
   vz:['ohne','kreuz','be','alle'], range:['system','alle']
 };
 /* Nur zum Testen: Voreinstellungen aus der Adresse (#mode=zeit&clef=bass ...) */
@@ -374,7 +421,7 @@ const VALID = {
 
 /* Rekorde nur im Arbeitsspeicher: pro Modus und Einstellung */
 const records = {};
-const recKey = () => [settings.mode, settings.clef, settings.vz, settings.range].join('|');
+const recKey = () => [settings.mode, settings.task, settings.clef, settings.vz, settings.range].join('|');
 
 /* ------------------------------------------------------------------
    Noten: Namen, Pool, Auswahl
@@ -498,7 +545,7 @@ function drawFlat(g, x, y){
   mk('path', { d:'M -5,8 C 6,3 14,-3 10,-9 C 7,-13 -1,-11 -5,-4', 'stroke-width':2.8 }, a);
 }
 
-function drawQuestion(note, state){
+function drawStaff(clef){
   svg.textContent = '';
   const staff = mk('g', { stroke:'currentColor', 'stroke-width':1.6 });
   for(let i = 0; i < 5; i++){
@@ -506,28 +553,34 @@ function drawQuestion(note, state){
     mk('line', { x1:24, x2:336, y1:y, y2:y }, staff);
   }
   mk('line', { x1:336, x2:336, y1:yOf(8), y2:yOf(0), 'stroke-width':3 }, staff);
+  if(clef === 'violin') drawTrebleClef(svg); else drawBassClef(svg);
+}
 
-  if(note.clef === 'violin') drawTrebleClef(svg); else drawBassClef(svg);
+/* Eine Note samt Hilfslinien und Vorzeichen in die Gruppe g zeichnen; x = Mitte der Note */
+function drawNoteAt(g, step, acc, x){
+  const y = yOf(step);
 
-  const g = mk('g', { class:'note' + (state ? ' ' + state : '') });
-  const y = yOf(note.step);
-
-  /* Hilfslinien */
   const ledgers = [];
-  if(note.step <= -2) for(let s = -2; s >= note.step; s -= 2) ledgers.push(s);
-  if(note.step >= 10) for(let s = 10; s <= note.step; s += 2) ledgers.push(s);
-  ledgers.forEach(s => mk('line', { x1:NOTE_X - 20, x2:NOTE_X + 20, y1:yOf(s), y2:yOf(s),
+  if(step <= -2) for(let s = -2; s >= step; s -= 2) ledgers.push(s);
+  if(step >= 10) for(let s = 10; s <= step; s += 2) ledgers.push(s);
+  ledgers.forEach(s => mk('line', { x1:x - 20, x2:x + 20, y1:yOf(s), y2:yOf(s),
                                     stroke:'currentColor', 'stroke-width':1.8 }, g));
 
-  if(note.acc === 1)  drawSharp(g, NOTE_X - 30, y);
-  if(note.acc === -1) drawFlat(g,  NOTE_X - 30, y);
+  if(acc === 1)  drawSharp(g, x - 30, y);
+  if(acc === -1) drawFlat(g,  x - 30, y);
 
-  mk('ellipse', { cx:NOTE_X, cy:y, rx:11, ry:7.8, fill:'currentColor',
-                  transform:`rotate(-20 ${NOTE_X} ${y})` }, g);
-  const up = note.step < 4;
-  const sx = up ? NOTE_X + 10 : NOTE_X - 10;
+  mk('ellipse', { cx:x, cy:y, rx:11, ry:7.8, fill:'currentColor',
+                  transform:`rotate(-20 ${x} ${y})` }, g);
+  const up = step < 4;
+  const sx = up ? x + 10 : x - 10;
   mk('line', { x1:sx, x2:sx, y1:y, y2: up ? y - 56 : y + 56,
                stroke:'currentColor', 'stroke-width':2.4, 'stroke-linecap':'round' }, g);
+}
+
+function drawQuestion(note, state){
+  drawStaff(note.clef);
+  const g = mk('g', { class:'note' + (state ? ' ' + state : '') });
+  drawNoteAt(g, note.step, note.acc, NOTE_X);
 }
 
 /* ------------------------------------------------------------------
@@ -544,6 +597,80 @@ const els = {
 };
 const coarse = window.matchMedia('(pointer: coarse)').matches;
 if(coarse) els.answer.setAttribute('inputmode', 'none');   // iPad: keine Bildschirmtastatur, wir haben eigene Tasten
+
+/* ---------- Noten schreiben ---------- */
+const writing = () => settings.task === 'schreiben';
+let placed = { step:null, acc:0 };      // vom Schüler gesetzte Note
+let hoverStep = null;
+const clampStep = st => { const c = CLEFS[round.note.clef]; return Math.max(c.min, Math.min(c.max, st)); };
+
+function renderWriting(hover){
+  drawStaff(round.note.clef);
+  if(placed.step !== null) drawNoteAt(mk('g', { class:'note placed' }), placed.step, placed.acc, NOTE_X);
+  if(hover !== null && hover !== placed.step) drawNoteAt(mk('g', { class:'note ghost' }), hover, placed.acc, NOTE_X);
+}
+function stepFromEvent(e){
+  const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+  return clampStep(Math.round((BOTTOM - p.y) / HALF));
+}
+function refreshWrite(){
+  $('writeAccs').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === placed.acc)));
+}
+function moveNote(d){
+  if(round.phase !== 'ask') return;
+  placed.step = placed.step === null ? clampStep(4) : clampStep(placed.step + d);
+  renderWriting(null);
+}
+function buildWriteAccs(){
+  const box = $('writeAccs');
+  [[0,'ohne','ohne Vorzeichen'], [1,'Kreuz','Kreuz'], [-1,'Be','Be']].forEach(([v, label, aria]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-label', aria);
+    if(v === 0){
+      b.textContent = 'ohne';
+    }else{
+      const ic = document.createElementNS(NS, 'svg');
+      ic.setAttribute('viewBox', v === 1 ? '-12 -22 24 44' : '-9 -33 24 44');
+      ic.setAttribute('aria-hidden', 'true');
+      if(v === 1) drawSharp(ic, 0, 0); else drawFlat(ic, 0, 0);
+      b.appendChild(ic);
+      const sm = document.createElement('small'); sm.textContent = label; b.appendChild(sm);
+    }
+    box.appendChild(b);
+  });
+}
+$('writeAccs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || round.phase !== 'ask') return;
+  placed.acc = +b.dataset.v;
+  if(e.detail) b.blur();
+  refreshWrite(); renderWriting(null);
+});
+$('upBtn').addEventListener('click', e => { moveNote(1);  if(e.detail) e.currentTarget.blur(); });
+$('downBtn').addEventListener('click', e => { moveNote(-1); if(e.detail) e.currentTarget.blur(); });
+
+svg.addEventListener('click', e => {
+  if(!writing() || round.phase !== 'ask') return;
+  placed.step = stepFromEvent(e);
+  renderWriting(null);
+});
+svg.addEventListener('pointermove', e => {
+  if(!writing() || round.phase !== 'ask' || e.pointerType !== 'mouse') return;
+  const st = stepFromEvent(e);
+  if(st !== hoverStep){ hoverStep = st; renderWriting(st); }
+});
+svg.addEventListener('pointerleave', () => {
+  if(hoverStep === null) return;
+  hoverStep = null;
+  if(writing() && round.phase === 'ask') renderWriting(null);
+});
+document.addEventListener('keydown', e => {
+  if(!writing() || !round || round.phase !== 'ask' || els.play.hidden) return;
+  if(e.target.closest('input, select, textarea')) return;
+  if(e.key === 'ArrowUp'){ e.preventDefault(); moveNote(1); }
+  else if(e.key === 'ArrowDown'){ e.preventDefault(); moveNote(-1); }
+  else if(e.key === 'Enter' && !e.target.closest('button, summary')){ e.preventDefault(); check(); }
+});
 
 /* Antwort-Teile: idx (Buchstabe), acc (-1/0/1), oct (2..6 oder null) */
 let parts = { idx:null, acc:0, oct:null };
@@ -583,7 +710,7 @@ function refreshPickers(){
   els.octs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === parts.oct)));
 }
 function lockPickers(locked){
-  document.querySelectorAll('.pick button').forEach(b => b.disabled = locked);
+  document.querySelectorAll('.pick button, .arrows button').forEach(b => b.disabled = locked);
 }
 
 els.letters.addEventListener('click', e => {
@@ -690,8 +817,15 @@ function updateSettingsUI(){
   $('rangeHint').textContent = rangeText();
   document.querySelectorAll('.seg input').forEach(r => { r.checked = (settings[r.name] === r.value); });
   els.accBlock.hidden = (settings.vz === 'ohne');
+  const w = writing();
+  $('namePanel').hidden = w;
+  $('writePanel').hidden = !w;
+  $('taskBar').hidden = !w;
+  $('writeAccBlock').hidden = (settings.vz === 'ohne');
+  svg.classList.toggle('writing', w);
+  svg.setAttribute('aria-label', w ? 'Leeres Notensystem – tippe auf die Stelle, an der die Note stehen soll' : 'Notensystem mit einer Note');
   const clefName = settings.clef === 'mix' ? 'beide Schlüssel' : CLEFS[settings.clef].name;
-  els.summary.textContent = MODE_NAME[settings.mode] + ' · ' + clefName + ' · ' + VZ_NAME[settings.vz] + ' · ' + RANGE_NAME[settings.range];
+  els.summary.textContent = MODE_NAME[settings.mode] + ' · ' + TASK_NAME[settings.task] + ' · ' + clefName + ' · ' + VZ_NAME[settings.vz] + ' · ' + RANGE_NAME[settings.range];
 }
 
 function showQuestion(noFocus){
@@ -699,44 +833,69 @@ function showQuestion(noFocus){
   round.phase = 'ask';
   round.note = pickNote();
   parts = { idx:null, acc:0, oct:null };
-  drawQuestion(round.note, null);
+  placed = { step:null, acc:0 }; hoverStep = null;
+  if(writing()){
+    $('taskName').textContent = noteName(round.note);
+    $('taskClef').textContent = 'im ' + CLEFS[round.note.clef].name;
+    renderWriting(null); refreshWrite();
+  }else{
+    drawQuestion(round.note, null);
+  }
 
   els.answer.value = '';
   els.answer.disabled = false;
   lockPickers(false); refreshPickers();
   els.check.hidden = false;
   els.next.hidden = true;
-  setFeedback('idle', 'Welche Note ist das?');
+  setFeedback('idle', writing() ? 'Tippe auf die Stelle im Notensystem, an der die Note stehen soll.' : 'Welche Note ist das?');
   if(settings.mode === 'zeit') round.tStart = Date.now();
   updateProgress();
-  if(!coarse && !noFocus) els.answer.focus({ preventScroll:true });
+  if(!coarse && !noFocus && !writing()) els.answer.focus({ preventScroll:true });
 }
 
-function shake(){
-  els.answer.classList.remove('shake'); void els.answer.offsetWidth; els.answer.classList.add('shake');
+function shake(el){
+  el = el || els.answer;
+  el.classList.remove('shake'); void el.getBoundingClientRect(); el.classList.add('shake');
 }
 
 function check(){
   if(round.phase !== 'ask') return;
-  const raw = els.answer.value.trim();
-  if(!raw || parts.idx === null){
-    shake(); setFeedback('idle', 'Wähle zuerst einen Ton aus oder tippe ihn ein.'); return;
-  }
-  if(parts.oct === null){
-    shake(); setFeedback('idle', 'Wähle auch noch die Oktavlage aus.'); return;
-  }
-
   const n = round.note;
-  const nameOk = parts.idx === n.idx && parts.acc === n.acc;
-  const octOk  = parts.oct === n.oct;
-  const ok = nameOk && octOk;
+  let ok, given, hint = '';
+
+  if(writing()){
+    if(placed.step === null){
+      shake(svg); setFeedback('idle', 'Tippe zuerst auf die Stelle im Notensystem, an der die Note stehen soll.'); return;
+    }
+    const stepOk = placed.step === n.step;
+    const accOk  = placed.acc === n.acc;
+    ok = stepOk && accOk;
+    const dn = placed.step + CLEFS[n.clef].base;
+    given = noteName({ idx:dn % 7, acc:placed.acc, oct:Math.floor(dn / 7) });
+    if(!ok && settings.vz !== 'ohne'){
+      if(stepOk)     hint = '<span class="sub">Die Position stimmt – nur das Vorzeichen nicht.</span>';
+      else if(accOk) hint = '<span class="sub">Das Vorzeichen stimmt – nur die Position nicht.</span>';
+    }
+  }else{
+    const raw = els.answer.value.trim();
+    if(!raw || parts.idx === null){
+      shake(); setFeedback('idle', 'Wähle zuerst einen Ton aus oder tippe ihn ein.'); return;
+    }
+    if(parts.oct === null){
+      shake(); setFeedback('idle', 'Wähle auch noch die Oktavlage aus.'); return;
+    }
+    const nameOk = parts.idx === n.idx && parts.acc === n.acc;
+    const octOk  = parts.oct === n.oct;
+    ok = nameOk && octOk;
+    given = composedText() || raw;
+    if(nameOk && !octOk) hint = '<span class="sub">Der Tonname stimmt – nur die Oktavlage nicht.</span>';
+  }
 
   round.q++;
   round.phase = 'review';
   if(settings.mode === 'zeit' && round.tStart !== null){      // Zeit hält an, solange das Ergebnis angezeigt wird
     round.tLeft -= Date.now() - round.tStart; round.tStart = null;
   }
-  const given = composedText() || raw;
 
   if(ok){
     round.score++; round.streak++;
@@ -746,14 +905,27 @@ function check(){
     round.streak = 0;
     if(settings.mode === 'survival') round.lives--;
     const k = keyOf(n); round.errors[k] = (round.errors[k] || 0) + 1;
-    let hint = '';
-    if(nameOk && !octOk) hint = '<span class="sub">Der Tonname stimmt – nur die Oktavlage nicht.</span>';
-    setFeedback('bad', '<strong>✗ Leider falsch.</strong><span class="sub">Richtig wäre: <b>' + esc(solutionText(n)) +
-                       '</b> &nbsp;(deine Antwort: ' + esc(given) + ')</span>' + hint);
+    if(writing()){
+      setFeedback('bad', '<strong>✗ Leider falsch.</strong><span class="sub">Gesucht war: <b>' + esc(solutionText(n)) +
+                         '</b></span><span class="sub">Rot: deine Note (' + esc(given) + ') · Grün: die richtige Note</span>' + hint);
+    }else{
+      setFeedback('bad', '<strong>✗ Leider falsch.</strong><span class="sub">Richtig wäre: <b>' + esc(solutionText(n)) +
+                         '</b> &nbsp;(deine Antwort: ' + esc(given) + ')</span>' + hint);
+    }
   }
   round.log.push({ note:n, given, ok });
 
-  drawQuestion(n, ok ? 'ok' : 'bad');
+  if(writing()){
+    drawStaff(n.clef);
+    if(ok){
+      drawNoteAt(mk('g', { class:'note ok' }), n.step, n.acc, NOTE_X);
+    }else{
+      drawNoteAt(mk('g', { class:'note bad' }), placed.step, placed.acc, NOTE_X - 70);
+      drawNoteAt(mk('g', { class:'note ok' }), n.step, n.acc, NOTE_X + 30);
+    }
+  }else{
+    drawQuestion(n, ok ? 'ok' : 'bad');
+  }
 
   els.answer.disabled = true;
   lockPickers(true);
@@ -832,7 +1004,7 @@ function showResult(){
     html += '<h3>Diese Noten solltest du noch üben:</h3><ul class="mistakes">';
     wrong.forEach(x => {
       html += '<li><b>' + esc(noteName(x.note)) + '</b>' +
-              ' (gesprochen: ' + esc(spokenName(x.note)) + ', ' + (x.note.clef === 'violin' ? 'Violinschlüssel' : 'Bassschlüssel') + ') – deine Antwort: ' + esc(x.given) + '</li>';
+              ' (gesprochen: ' + esc(spokenName(x.note)) + ', ' + (x.note.clef === 'violin' ? 'Violinschlüssel' : 'Bassschlüssel') + ') – ' + (settings.task === 'schreiben' ? 'du hast geschrieben: ' : 'deine Antwort: ') + esc(x.given) + '</li>';
     });
     html += '</ul>';
   }
@@ -868,7 +1040,7 @@ function showIntro(){
     '<div class="stars" aria-hidden="true">' + (zeit ? '⏱' : '❤️❤️❤️') + '</div>' +
     '<h2>' + (zeit ? 'Zeitrennen' : 'Überlebensmodus') + '</h2>' +
     '<p class="muted">' + (zeit
-      ? 'Du hast 60 Sekunden. Wie viele Noten erkennst du? Die Uhr hält an, solange du nach einem Fehler die Lösung liest.'
+      ? 'Du hast 60 Sekunden. Wie viele Noten schaffst du? Die Uhr hält an, solange du nach einem Fehler die Lösung liest.'
       : 'Du hast 3 Leben. Jeder Fehler kostet ein Leben. Wie viele Noten schaffst du, bevor alle weg sind?') + '</p>' +
     (rec ? '<p class="muted">🏆 Rekord in dieser Sitzung: <b>' + rec + '</b></p>' : '') +
     '<div class="actions" style="justify-content:center"><button id="startBtn" class="primary" style="max-width:260px">Start</button></div>';
@@ -910,13 +1082,18 @@ els.next.addEventListener('click', next);
 els.answer.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); check(); } });
 
 document.querySelectorAll('.seg input').forEach(r => {
-  r.addEventListener('change', () => { settings[r.name] = r.value; restart(true); });
+  r.addEventListener('change', () => {
+    settings[r.name] = r.value;
+    if(!r.matches(':focus-visible')) r.blur();      // Maus/Touch: Pfeiltasten gehören danach wieder der Aufgabe
+    restart(true);
+  });
 });
 
 /* ------------------------------------------------------------------
    Start
 ------------------------------------------------------------------- */
 buildPickers();
+buildWriteAccs();
 restart(false);
 
 })();
