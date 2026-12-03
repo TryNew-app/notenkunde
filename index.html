@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notenkunde – Übung</title>
+
+<style>
+:root{
+  --bg:#f5f2ea;
+  --card:#ffffff;
+  --ink:#1d2330;
+  --muted:#667085;
+  --line:#e3ded2;
+  --accent:#3a47c9;
+  --accent-ink:#ffffff;
+  --accent-soft:#e8eafc;
+  --good:#17804f;
+  --good-soft:#e2f5ea;
+  --bad:#c23b2a;
+  --bad-soft:#fdeae6;
+  --radius:16px;
+  --shadow:0 1px 2px rgba(20,25,40,.06), 0 4px 14px rgba(20,25,40,.06);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#14161c; --card:#1d212b; --ink:#eef0f5; --muted:#9aa3b5; --line:#2e3441;
+    --accent:#8b95ff; --accent-ink:#10131f; --accent-soft:#262b4a;
+    --good:#4cd08c; --good-soft:#173826; --bad:#ff8a78; --bad-soft:#402019;
+    --shadow:none;
+  }
+}
+
+*{ box-sizing:border-box; }
+html{ -webkit-text-size-adjust:100%; }
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.4;
+  min-height:100vh;
+}
+.app{
+  max-width:940px;
+  margin:0 auto;
+  padding:16px 16px calc(40px + env(safe-area-inset-bottom));
+}
+.card{
+  background:var(--card);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  border:1px solid var(--line);
+  margin-bottom:14px;
+}
+button{
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+button:focus-visible, input:focus-visible, summary:focus-visible, label:focus-within{
+  outline:3px solid var(--accent);
+  outline-offset:2px;
+}
+[hidden]{ display:none !important; }
+
+/* Kopfzeile */
+header{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  margin-bottom:12px;
+}
+h1{ margin:0; font-size:1.45rem; letter-spacing:-.01em; }
+h1 span{ color:var(--accent); }
+/* Fortschritt */
+.progress{ margin-bottom:12px; }
+.gradeline{ margin-top:8px; font-size:.95rem; color:var(--muted); text-align:center; }
+.gradeline b{ color:var(--accent); }
+.progress-top{
+  display:flex; justify-content:space-between; font-size:.9rem; color:var(--muted); margin-bottom:6px;
+}
+.bar{ height:10px; border-radius:99px; background:var(--line); overflow:hidden; }
+.bar.low > i{ background:var(--bad); }
+.bar > i{ display:block; height:100%; width:0; background:var(--accent); border-radius:99px; transition:width .35s ease; }
+
+/* Notenzeile */
+.stage{ padding:10px 10px 0; overflow:hidden; }
+#staff{ display:block; width:100%; height:auto; color:var(--ink); }
+#staff .note.ok{ color:var(--good); }
+#staff .note.bad{ color:var(--bad); }
+
+.feedback{
+  min-height:72px;
+  margin:0 -10px;
+  padding:12px 18px;
+  border-top:1px solid var(--line);
+  font-size:1.05rem;
+  display:flex; flex-direction:column; justify-content:center; gap:2px;
+}
+.feedback.ok{ background:var(--good-soft); color:var(--good); }
+.feedback.bad{ background:var(--bad-soft); color:var(--bad); }
+.feedback strong{ font-size:1.2rem; }
+.feedback .sub{ color:var(--ink); font-size:.95rem; }
+.feedback.idle{ color:var(--muted); }
+
+/* Antwortbereich */
+.answer{ padding:14px; }
+#answer{
+  width:100%;
+  height:58px;
+  font:700 1.7rem system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  text-align:center;
+  border:2px solid var(--line);
+  border-radius:12px;
+  background:var(--bg);
+  color:var(--ink);
+  margin-bottom:12px;
+}
+#answer:focus{ border-color:var(--accent); outline:none; }
+#answer:disabled{ opacity:.7; }
+.shake{ animation:shake .35s; }
+@keyframes shake{ 20%{transform:translateX(-7px)} 40%{transform:translateX(7px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)} }
+
+.pick-label{ font-size:.8rem; font-weight:600; color:var(--muted); margin:10px 0 5px; text-transform:uppercase; letter-spacing:.04em; }
+.pick{ display:grid; gap:6px; }
+.pick.letters{ grid-template-columns:repeat(7,1fr); }
+.pick.accs{ grid-template-columns:repeat(3,1fr); }
+.pick.octs{ grid-template-columns:repeat(5,1fr); }
+.pick button{
+  min-height:50px;
+  border:2px solid var(--line);
+  background:var(--card);
+  border-radius:12px;
+  font-weight:700;
+  font-size:1.15rem;
+  padding:4px 2px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1;
+}
+.pick button small{ font-weight:500; font-size:.75rem; color:var(--muted); margin-top:2px; }
+.pick button[aria-pressed="true"]{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+.pick button[aria-pressed="true"] small{ color:var(--accent); }
+.pick button:disabled{ opacity:.55; cursor:default; }
+.oct{ display:flex; flex-direction:column; align-items:center; gap:5px; }
+.oct button{ width:100%; }
+.oct .ex{ font-size:.9rem; font-weight:600; color:var(--muted); }
+
+.actions{ display:flex; gap:10px; margin-top:16px; }
+.primary{
+  flex:1;
+  min-height:56px;
+  border:0;
+  border-radius:14px;
+  background:var(--accent);
+  color:var(--accent-ink);
+  font-size:1.2rem;
+  font-weight:700;
+}
+.primary:active{ transform:translateY(1px); }
+.secondary{
+  min-height:56px;
+  border:2px solid var(--line);
+  background:var(--card);
+  border-radius:14px;
+  padding:0 20px;
+  font-weight:600;
+}
+
+/* Einstellungen */
+details.settings{ padding:0; }
+details.settings summary{
+  list-style:none;
+  cursor:pointer;
+  padding:14px 16px;
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  font-weight:600;
+  min-height:52px;
+}
+details.settings summary::-webkit-details-marker{ display:none; }
+details.settings summary .sum{ font-weight:400; font-size:.85rem; color:var(--muted); text-align:right; }
+details.settings[open] summary{ border-bottom:1px solid var(--line); }
+.settings-body{ padding:6px 16px 16px; }
+fieldset{ border:0; padding:0; margin:12px 0 0; min-width:0; }
+legend{ font-size:.8rem; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; padding:0; margin-bottom:6px; }
+.seg{ display:flex; flex-wrap:wrap; gap:6px; }
+.seg label{ position:relative; }
+.seg input{ position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer; margin:0; }
+.seg span{
+  display:block;
+  padding:10px 14px;
+  min-height:44px;
+  border:2px solid var(--line);
+  border-radius:999px;
+  font-size:.95rem;
+  background:var(--card);
+}
+.seg input:checked + span{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:700; }
+.range-hint{ margin:8px 0 0; font-size:.88rem; color:var(--muted); }
+/* Ergebnis */
+.result{ padding:24px 18px; text-align:center; }
+.result .stars{ font-size:2rem; letter-spacing:.2em; }
+.result h2{ margin:6px 0 2px; font-size:1.6rem; }
+.result .grade{ font-size:1.25rem; font-weight:700; color:var(--accent); margin:4px 0 2px; }
+.result .muted{ color:var(--muted); margin:0 0 14px; }
+.mistakes{ text-align:left; margin:16px 0 0; padding:0; list-style:none; display:grid; gap:6px; }
+.mistakes li{ background:var(--bad-soft); border-radius:10px; padding:8px 12px; font-size:.95rem; }
+.mistakes b{ color:var(--bad); }
+.result h3{ text-align:left; margin:18px 0 0; font-size:1rem; }
+
+/* Aufgabe links, Antwort rechts – nur auf breiten Bildschirmen (PC, iPad quer) */
+#play{ display:block; }
+@media (min-width:860px){
+  #play{ display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:14px; align-items:start; }
+  #play .card{ margin-bottom:0; }
+}
+#intro, #result{ max-width:560px; margin-left:auto; margin-right:auto; }
+
+/* Spielmodus: Lernmodus oben, die beiden anderen darunter */
+.seg.modes{ display:grid; grid-template-columns:1fr 1fr; }
+.seg.modes label:first-child{ grid-column:1 / -1; }
+.seg.modes span{ text-align:center; border-radius:14px; }
+
+@media (max-width:380px){
+  .app{ padding-left:10px; padding-right:10px; }
+  .pick button{ font-size:1.05rem; }
+}
+@media (prefers-reduced-motion: reduce){
+  .shake{ animation:none; }
+  .bar > i{ transition:none; }
+}
+</style>
+</head>
+
+<body>
+<main class="app">
+
+  <header>
+    <h1>Noten<span>kunde</span></h1>
+  </header>
+
+  <details class="card settings" id="settings" open>
+    <summary>
+      <span>⚙ Einstellungen</span>
+      <span class="sum" id="settingsSummary"></span>
+    </summary>
+    <div class="settings-body">
+      <fieldset>
+        <legend>Spielmodus</legend>
+        <div class="seg modes">
+          <label><input type="radio" name="mode" value="lern"><span>Lernmodus (20 Aufgaben)</span></label>
+          <label><input type="radio" name="mode" value="zeit"><span>Zeitrennen (60 Sekunden)</span></label>
+          <label><input type="radio" name="mode" value="survival"><span>Überlebensmodus (3 Leben)</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Notenschlüssel</legend>
+        <div class="seg">
+          <label><input type="radio" name="clef" value="violin"><span>Violinschlüssel</span></label>
+          <label><input type="radio" name="clef" value="bass"><span>Bassschlüssel</span></label>
+          <label><input type="radio" name="clef" value="mix"><span>Beide gemischt</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Vorzeichen</legend>
+        <div class="seg">
+          <label><input type="radio" name="vz" value="ohne"><span>ohne</span></label>
+          <label><input type="radio" name="vz" value="kreuz"><span>Kreuz</span></label>
+          <label><input type="radio" name="vz" value="be"><span>Be</span></label>
+          <label><input type="radio" name="vz" value="alle"><span>alle gemischt</span></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Tonraum</legend>
+        <div class="seg">
+          <label><input type="radio" name="range" value="system"><span>nur im Notensystem</span></label>
+          <label><input type="radio" name="range" value="alle"><span>alle Töne</span></label>
+        </div>
+        <p class="hint range-hint" id="rangeHint"></p>
+      </fieldset>
+    </div>
+  </details>
+
+
+  <section class="progress" aria-label="Fortschritt">
+    <div class="progress-top">
+      <span id="qCount">Aufgabe 1 von 20</span>
+      <span id="scoreInfo">Richtig: 0</span>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="gradeline" id="gradeLine"></div>
+  </section>
+
+  <section id="intro" class="card result" hidden></section>
+
+  <div id="play">
+    <section class="card stage">
+      <svg id="staff" viewBox="0 20 360 225" role="img" aria-label="Notensystem mit einer Note"></svg>
+      <div id="feedback" class="feedback idle" aria-live="polite">Welche Note ist das?</div>
+    </section>
+
+    <section class="card answer">
+      <input id="answer" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+             placeholder="z. B. dis1" aria-label="Notenname">
+
+      <div class="pick-label">Ton</div>
+      <div class="pick letters" id="pickLetters"></div>
+
+      <div id="accBlock">
+        <div class="pick-label">Vorzeichen</div>
+        <div class="pick accs" id="pickAccs"></div>
+      </div>
+
+      <div>
+        <div class="pick-label">Oktavlage</div>
+        <div class="pick octs" id="pickOcts"></div>
+      </div>
+
+      <div class="actions">
+        <button id="checkBtn" class="primary">Prüfen</button>
+        <button id="nextBtn" class="primary" hidden>Weiter</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="result" class="card result" hidden></section>
+
+  <noscript>Diese Übung braucht JavaScript.</noscript>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+/* ------------------------------------------------------------------
+   Grunddaten
+------------------------------------------------------------------- */
+const LETTERS   = ['c','d','e','f','g','a','h'];
+/* Oktaven: 2 = Große, 3 = kleine, 4 = eingestrichen (c1) usw. */
+const OCT_NAME = {
+  2:'Große Oktavlage', 3:'kleine Oktavlage', 4:'eingestrichene Oktavlage',
+  5:'zweigestrichene Oktavlage', 6:'dreigestrichene Oktavlage'
+};
+
+/* "base" = fortlaufende Tonnummer (Buchstabe + 7 * Oktave) der untersten Notenlinie.
+   Violin: unterste Linie = e1, Bass: unterste Linie = G.
+   "min"/"max" = tiefster/höchster Ton in Notenlinien-Schritten (0 = unterste Linie, 1 = erster Zwischenraum ...). */
+const CLEFS = {
+  violin:{ name:'Violinschlüssel', base:30, min:-6, max:14 },
+  bass:  { name:'Bassschlüssel',   base:18, min:-4, max:13 }
+};
+
+const VZ_NAME    = { ohne:'ohne Vorzeichen', kreuz:'mit Kreuzen', be:'mit Been', alle:'Kreuze und Been gemischt' };
+const RANGE_NAME = { system:'im Notensystem', alle:'alle Töne' };
+const MODE_NAME  = { lern:'Lernmodus', zeit:'Zeitrennen', survival:'Überlebensmodus' };
+const ZEIT_MS = 60000;   // Dauer des Zeitrennens
+const LIVES   = 3;       // Leben im Überlebensmodus
+
+/* ------------------------------------------------------------------
+   Einstellungen – werden NICHT gespeichert. Beim Schließen oder Neuladen
+   der Seite ist alles weg (auch die Rekorde).
+------------------------------------------------------------------- */
+const settings = { mode:'lern', clef:'violin', vz:'ohne', range:'system', n:20 };
+const VALID = {
+  mode:['lern','zeit','survival'], clef:['violin','bass','mix'],
+  vz:['ohne','kreuz','be','alle'], range:['system','alle']
+};
+/* Nur zum Testen: Voreinstellungen aus der Adresse (#mode=zeit&clef=bass ...) */
+(function(){
+  const q = new URLSearchParams(location.hash.slice(1));
+  for(const k in VALID){ if(VALID[k].includes(q.get(k))) settings[k] = q.get(k); }
+  const n = parseInt(q.get('n'), 10);
+  if(n >= 5 && n <= 50) settings.n = n;
+})();
+
+/* Rekorde nur im Arbeitsspeicher: pro Modus und Einstellung */
+const records = {};
+const recKey = () => [settings.mode, settings.clef, settings.vz, settings.range].join('|');
+
+/* ------------------------------------------------------------------
+   Noten: Namen, Pool, Auswahl
+------------------------------------------------------------------- */
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* Deutscher Notenname, z. B. {idx:1, acc:1, oct:4} -> "dis1" */
+function noteName(n){
+  const l = LETTERS[n.idx];
+  let s;
+  if(n.acc === 1)       s = l + 'is';
+  else if(n.acc === -1) s = (l === 'h') ? 'b' : (l === 'e' || l === 'a') ? l + 's' : l + 'es';
+  else                  s = l;
+  if(n.oct === 2) return cap(s);
+  if(n.oct === 3) return s;
+  return s + (n.oct - 3);
+}
+/* So spricht man den Ton: "großes Fis", "kleines ais", "f zwei" */
+function spokenName(n){
+  const base = noteName({ ...n, oct:3 });
+  if(n.oct === 2) return 'großes ' + cap(base);
+  if(n.oct === 3) return 'kleines ' + base;
+  return base + ' ' + ['eins', 'zwei', 'drei'][n.oct - 4];
+}
+function solutionText(n){
+  return noteName(n) + '  (gesprochen: ' + spokenName(n) + ')';
+}
+
+function buildPool(clef){
+  const c = CLEFS[clef];
+  let lo = c.min, hi = c.max;
+  if(settings.range === 'system'){ lo = 0; hi = 8; }
+  const accs = { ohne:[0], kreuz:[1], be:[-1], alle:[0,1,-1] }[settings.vz];
+
+  const pool = [];
+  for(let step = lo; step <= hi; step++){
+    const dn  = step + c.base;
+    const idx = dn % 7;
+    const oct = Math.floor(dn / 7);
+    for(const acc of accs){
+      pool.push({ clef, step, idx, acc, oct });
+    }
+  }
+  return pool;
+}
+const keyOf = n => n.clef + '|' + n.step + '|' + n.acc;
+
+/* ------------------------------------------------------------------
+   Spielzustand
+------------------------------------------------------------------- */
+let round = null;
+function newRound(){
+  round = { q:0, score:0, streak:0, lives:LIVES, tLeft:ZEIT_MS, tStart:null, adv:null,
+            log:[], errors:{}, recent:[], note:null, phase:'ask' };
+}
+
+function pickNote(){
+  const clef = settings.clef === 'mix'
+    ? (Math.random() < .5 ? 'violin' : 'bass')
+    : settings.clef;
+  const pool = buildPool(clef);
+
+  /* nicht dieselben Töne direkt hintereinander */
+  const limit = Math.max(1, Math.min(8, Math.floor(pool.length / 2)));
+  let cand = pool.filter(n => !round.recent.includes(keyOf(n)));
+  if(!cand.length) cand = pool;
+
+  /* Töne, bei denen man sich geirrt hat, kommen öfter wieder */
+  const weights = cand.map(n => 1 + 2 * Math.min(3, round.errors[keyOf(n)] || 0));
+  let r = Math.random() * weights.reduce((a,b) => a + b, 0);
+  let chosen = cand[cand.length - 1];
+  for(let i = 0; i < cand.length; i++){ r -= weights[i]; if(r < 0){ chosen = cand[i]; break; } }
+
+  round.recent.push(keyOf(chosen));
+  while(round.recent.length > limit) round.recent.shift();
+  return chosen;
+}
+
+/* ------------------------------------------------------------------
+   Zeichnen (alles als Vektorgrafik – keine Schriftart nötig)
+------------------------------------------------------------------- */
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('staff');
+const BOTTOM = 170, HALF = 8, NOTE_X = 236;
+const yOf = step => BOTTOM - step * HALF;
+
+function mk(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e);
+  return e;
+}
+
+function drawTrebleClef(g){
+  const a = mk('g', { transform:'translate(64 0)', fill:'none', stroke:'currentColor',
+                      'stroke-width':3.4, 'stroke-linecap':'round', 'stroke-linejoin':'round' }, g);
+  mk('path', { d:'M -3,200 C -3,211 9,211 9,197 C 8,170 5,140 3,112 C 2,92 1,76 5,66 C 9,58 16,64 15,78 ' +
+                 'C 14,96 -4,112 -13,130 C -19,146 -10,168 5,169 C 19,169 22,146 9,140 C -2,136 -9,147 -2,155' }, a);
+  mk('circle', { cx:-3, cy:200, r:3.6, fill:'currentColor', stroke:'none' }, a);
+}
+function drawBassClef(g){
+  const a = mk('g', { transform:'translate(64 0)', fill:'currentColor' }, g);
+  mk('path', { d:'M -14.4,112.8 C -8.5,107.2 2.6,104.8 10.1,109.5 C 15.3,112.8 14.8,126.0 12.5,134.0 ' +
+                 'C 8.7,144.4 -3.8,154.7 -22.6,161.8 C -9.6,152.4 -1.4,147.6 2.8,137.1 ' +
+                 'C 6.4,127.6 4.9,118.9 -0.2,116.4 C -4.9,114.2 -9.6,114.7 -12.0,115.9 Z' }, a);
+  mk('circle', { cx:-12, cy:121.8, r:8.9 }, a);
+  mk('circle', { cx:20.5, cy:114.7, r:3.3 }, a);
+  mk('circle', { cx:20.5, cy:130.7, r:3.3 }, a);
+}
+function drawSharp(g, x, y){
+  const a = mk('g', { transform:`translate(${x} ${y})`, stroke:'currentColor', fill:'none' }, g);
+  mk('line', { x1:-3.8, y1:-17, x2:-3.8, y2:19, 'stroke-width':1.8 }, a);
+  mk('line', { x1: 3.8, y1:-19, x2: 3.8, y2:17, 'stroke-width':1.8 }, a);
+  mk('line', { x1:-8.5, y1:-1, x2:8.5, y2:-6, 'stroke-width':4 }, a);
+  mk('line', { x1:-8.5, y1:9,  x2:8.5, y2:4,  'stroke-width':4 }, a);
+}
+function drawFlat(g, x, y){
+  const a = mk('g', { transform:`translate(${x} ${y})`, stroke:'currentColor', fill:'none',
+                      'stroke-linecap':'round', 'stroke-linejoin':'round' }, g);
+  mk('line', { x1:-5, y1:-30, x2:-5, y2:8, 'stroke-width':2 }, a);
+  mk('path', { d:'M -5,8 C 6,3 14,-3 10,-9 C 7,-13 -1,-11 -5,-4', 'stroke-width':2.8 }, a);
+}
+
+function drawQuestion(note, state){
+  svg.textContent = '';
+  const staff = mk('g', { stroke:'currentColor', 'stroke-width':1.6 });
+  for(let i = 0; i < 5; i++){
+    const y = BOTTOM - i * 2 * HALF;
+    mk('line', { x1:24, x2:336, y1:y, y2:y }, staff);
+  }
+  mk('line', { x1:336, x2:336, y1:yOf(8), y2:yOf(0), 'stroke-width':3 }, staff);
+
+  if(note.clef === 'violin') drawTrebleClef(svg); else drawBassClef(svg);
+
+  const g = mk('g', { class:'note' + (state ? ' ' + state : '') });
+  const y = yOf(note.step);
+
+  /* Hilfslinien */
+  const ledgers = [];
+  if(note.step <= -2) for(let s = -2; s >= note.step; s -= 2) ledgers.push(s);
+  if(note.step >= 10) for(let s = 10; s <= note.step; s += 2) ledgers.push(s);
+  ledgers.forEach(s => mk('line', { x1:NOTE_X - 20, x2:NOTE_X + 20, y1:yOf(s), y2:yOf(s),
+                                    stroke:'currentColor', 'stroke-width':1.8 }, g));
+
+  if(note.acc === 1)  drawSharp(g, NOTE_X - 30, y);
+  if(note.acc === -1) drawFlat(g,  NOTE_X - 30, y);
+
+  mk('ellipse', { cx:NOTE_X, cy:y, rx:11, ry:7.8, fill:'currentColor',
+                  transform:`rotate(-20 ${NOTE_X} ${y})` }, g);
+  const up = note.step < 4;
+  const sx = up ? NOTE_X + 10 : NOTE_X - 10;
+  mk('line', { x1:sx, x2:sx, y1:y, y2: up ? y - 56 : y + 56,
+               stroke:'currentColor', 'stroke-width':2.4, 'stroke-linecap':'round' }, g);
+}
+
+/* ------------------------------------------------------------------
+   Oberfläche
+------------------------------------------------------------------- */
+const $ = id => document.getElementById(id);
+const els = {
+  answer:$('answer'), check:$('checkBtn'), next:$('nextBtn'), feedback:$('feedback'),
+  qCount:$('qCount'), scoreInfo:$('scoreInfo'), bar:$('barFill'),
+  play:$('play'), result:$('result'), intro:$('intro'),
+  letters:$('pickLetters'), accs:$('pickAccs'), octs:$('pickOcts'),
+  accBlock:$('accBlock'), gradeLine:$('gradeLine'),
+  summary:$('settingsSummary'), settings:$('settings')
+};
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+if(coarse) els.answer.setAttribute('inputmode', 'none');   // iPad: keine Bildschirmtastatur, wir haben eigene Tasten
+
+/* Antwort-Teile: idx (Buchstabe), acc (-1/0/1), oct (2..6 oder null) */
+let parts = { idx:null, acc:0, oct:null };
+
+function composedText(){
+  if(parts.idx === null) return '';
+  return noteName({ idx:parts.idx, acc:parts.acc, oct: parts.oct === null ? 3 : parts.oct });
+}
+function syncAnswerField(){ els.answer.value = composedText(); }
+
+function buildPickers(){
+  LETTERS.forEach((l, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = l.toUpperCase(); b.dataset.i = i;
+    b.setAttribute('aria-label', 'Ton ' + l.toUpperCase());
+    els.letters.appendChild(b);
+  });
+  [[0,'ohne'], [1,'is'], [-1,'es']].forEach(([v, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = v; b.textContent = label;
+    els.accs.appendChild(b);
+  });
+  [[2,'GROß','F'], [3,'klein','f'], [4,'1','f1'], [5,'2','f2'], [6,'3','f3']].forEach(([v, main, ex]) => {
+    const w = document.createElement('div'); w.className = 'oct';
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = v; b.textContent = main;
+    b.setAttribute('aria-label', OCT_NAME[v]);
+    const x = document.createElement('span'); x.className = 'ex'; x.textContent = ex; x.setAttribute('aria-hidden','true');
+    w.appendChild(b); w.appendChild(x);
+    els.octs.appendChild(w);
+  });
+}
+
+function refreshPickers(){
+  els.letters.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === parts.idx)));
+  els.accs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === parts.acc && parts.idx !== null)));
+  els.octs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === parts.oct)));
+}
+function lockPickers(locked){
+  document.querySelectorAll('.pick button').forEach(b => b.disabled = locked);
+}
+
+els.letters.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || round.phase !== 'ask') return;
+  parts.idx = +b.dataset.i;
+  syncAnswerField(); refreshPickers();
+});
+els.accs.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || round.phase !== 'ask') return;
+  parts.acc = +b.dataset.v;
+  syncAnswerField(); refreshPickers();
+});
+els.octs.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || round.phase !== 'ask') return;
+  parts.oct = +b.dataset.v;
+  syncAnswerField(); refreshPickers();
+});
+
+/* Tippen am PC: "dis1", "Fis", "b", "as2" ... */
+function parseTyped(str){
+  str = str.trim();
+  if(!str) return { idx:null, acc:0, oct:null };
+  let m = /^[bB](\d)?$/.exec(str);
+  if(m){
+    const d = m[1] === undefined ? null : +m[1];
+    if(d !== null && (d < 1 || d > 3)) return { invalid:true };
+    return { idx:6, acc:-1, oct: d === null ? (str[0] === 'B' ? 2 : 3) : 3 + d };
+  }
+  m = /^([a-hA-H])(is|es|s)?(\d)?$/.exec(str);
+  if(!m) return { invalid:true };
+  const idx = LETTERS.indexOf(m[1].toLowerCase());
+  if(idx < 0) return { invalid:true };
+  let acc = 0;
+  if(m[2] === 'is') acc = 1;
+  else if(m[2] === 'es'){ if(idx === 2 || idx === 5 || idx === 6) return { invalid:true }; acc = -1; }
+  else if(m[2] === 's'){ if(idx !== 2 && idx !== 5) return { invalid:true }; acc = -1; }
+  let oct;
+  if(m[3] === undefined) oct = (m[1] === m[1].toUpperCase()) ? 2 : 3;
+  else{
+    const d = +m[3];
+    if(d < 1 || d > 3) return { invalid:true };
+    oct = 3 + d;
+  }
+  return { idx, acc, oct };
+}
+els.answer.addEventListener('input', () => {
+  const p = parseTyped(els.answer.value);
+  parts = p.invalid ? { idx:null, acc:0, oct:null } : p;
+  refreshPickers();
+});
+
+/* ------------------------------------------------------------------
+   Ablauf
+------------------------------------------------------------------- */
+function setFeedback(kind, html){
+  els.feedback.className = 'feedback ' + kind;
+  els.feedback.innerHTML = html;
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* Restzeit im Zeitrennen: läuft nur, solange eine Aufgabe offen ist */
+function currentLeft(){
+  return round.tStart === null ? round.tLeft : round.tLeft - (Date.now() - round.tStart);
+}
+
+function updateProgress(){
+  const m = settings.mode;
+  els.gradeLine.hidden = (m !== 'lern');
+  els.bar.parentElement.hidden = (m === 'survival');
+  els.scoreInfo.textContent = 'Richtig: ' + round.score + (round.streak >= 3 ? '  🔥 ' + round.streak + ' in Folge' : '');
+
+  if(m === 'zeit'){
+    const left = Math.max(0, currentLeft());
+    els.qCount.textContent = '⏱ ' + Math.ceil(left / 1000) + ' s';
+    els.bar.style.width = (left / ZEIT_MS * 100) + '%';
+    els.bar.parentElement.classList.toggle('low', left < 10000);
+  }else if(m === 'survival'){
+    els.qCount.textContent = '❤️'.repeat(round.lives) + '🖤'.repeat(LIVES - round.lives);
+  }else{
+    const shown = Math.min(round.q + (round.phase === 'ask' ? 1 : 0), settings.n);
+    els.qCount.textContent = 'Aufgabe ' + Math.max(1, shown) + ' von ' + settings.n;
+    els.bar.style.width = (round.q / settings.n * 100) + '%';
+    if(round.q === 0){
+      els.gradeLine.innerHTML = 'Bisherige Note: <b>–</b>';
+    }else{
+      const pc = Math.round(round.score / round.q * 100);
+      els.gradeLine.innerHTML = 'Bisherige Note: <b>' + getGrade(pc) + '</b> · ' + pc + ' %';
+    }
+  }
+}
+
+function rangeText(){
+  const clefs = settings.clef === 'mix' ? ['violin','bass'] : [settings.clef];
+  return clefs.map(cl => {
+    const c = CLEFS[cl];
+    let lo = c.min, hi = c.max;
+    if(settings.range === 'system'){ lo = 0; hi = 8; }
+    const nm = st => { const dn = st + c.base; return noteName({ idx:dn % 7, acc:0, oct:Math.floor(dn / 7) }); };
+    return c.name + ': ' + nm(lo) + ' bis ' + nm(hi);
+  }).join(' · ');
+}
+
+function updateSettingsUI(){
+  $('rangeHint').textContent = rangeText();
+  document.querySelectorAll('.seg input').forEach(r => { r.checked = (settings[r.name] === r.value); });
+  els.accBlock.hidden = (settings.vz === 'ohne');
+  const clefName = settings.clef === 'mix' ? 'beide Schlüssel' : CLEFS[settings.clef].name;
+  els.summary.textContent = MODE_NAME[settings.mode] + ' · ' + clefName + ' · ' + VZ_NAME[settings.vz] + ' · ' + RANGE_NAME[settings.range];
+}
+
+function showQuestion(noFocus){
+  clearTimeout(round.adv);
+  round.phase = 'ask';
+  round.note = pickNote();
+  parts = { idx:null, acc:0, oct:null };
+  drawQuestion(round.note, null);
+
+  els.answer.value = '';
+  els.answer.disabled = false;
+  lockPickers(false); refreshPickers();
+  els.check.hidden = false;
+  els.next.hidden = true;
+  setFeedback('idle', 'Welche Note ist das?');
+  if(settings.mode === 'zeit') round.tStart = Date.now();
+  updateProgress();
+  if(!coarse && !noFocus) els.answer.focus({ preventScroll:true });
+}
+
+function shake(){
+  els.answer.classList.remove('shake'); void els.answer.offsetWidth; els.answer.classList.add('shake');
+}
+
+function check(){
+  if(round.phase !== 'ask') return;
+  const raw = els.answer.value.trim();
+  if(!raw || parts.idx === null){
+    shake(); setFeedback('idle', 'Wähle zuerst einen Ton aus oder tippe ihn ein.'); return;
+  }
+  if(parts.oct === null){
+    shake(); setFeedback('idle', 'Wähle auch noch die Oktavlage aus.'); return;
+  }
+
+  const n = round.note;
+  const nameOk = parts.idx === n.idx && parts.acc === n.acc;
+  const octOk  = parts.oct === n.oct;
+  const ok = nameOk && octOk;
+
+  round.q++;
+  round.phase = 'review';
+  if(settings.mode === 'zeit' && round.tStart !== null){      // Zeit hält an, solange das Ergebnis angezeigt wird
+    round.tLeft -= Date.now() - round.tStart; round.tStart = null;
+  }
+  const given = composedText() || raw;
+
+  if(ok){
+    round.score++; round.streak++;
+    const praise = ['Richtig!', 'Genau!', 'Stark!', 'Perfekt!', 'Super!'][Math.floor(Math.random() * 5)];
+    setFeedback('ok', '<strong>✓ ' + praise + '</strong><span class="sub">' + esc(solutionText(n)) + '</span>');
+  }else{
+    round.streak = 0;
+    if(settings.mode === 'survival') round.lives--;
+    const k = keyOf(n); round.errors[k] = (round.errors[k] || 0) + 1;
+    let hint = '';
+    if(nameOk && !octOk) hint = '<span class="sub">Der Tonname stimmt – nur die Oktavlage nicht.</span>';
+    setFeedback('bad', '<strong>✗ Leider falsch.</strong><span class="sub">Richtig wäre: <b>' + esc(solutionText(n)) +
+                       '</b> &nbsp;(deine Antwort: ' + esc(given) + ')</span>' + hint);
+  }
+  round.log.push({ note:n, given, ok });
+
+  drawQuestion(n, ok ? 'ok' : 'bad');
+
+  els.answer.disabled = true;
+  lockPickers(true);
+  els.check.hidden = true;
+  els.next.hidden = false;
+  els.next.textContent = isFinished() ? 'Ergebnis ansehen' : 'Weiter';
+  updateProgress();
+  /* Zeitrennen und Überlebensmodus: richtige Antworten gehen von selbst weiter */
+  if(ok && settings.mode !== 'lern') round.adv = setTimeout(next, 700);
+  els.next.focus({ preventScroll:true });
+}
+
+/* Schulnote nach dem bisherigen Schlüssel */
+function getGrade(p){
+  if(p >= 96) return 'sehr gut (+)';
+  if(p >= 92) return 'sehr gut';
+  if(p >= 87) return 'sehr gut (–)';
+  if(p >= 82) return 'gut (+)';
+  if(p >= 78) return 'gut';
+  if(p >= 73) return 'gut (–)';
+  if(p >= 68) return 'befriedigend (+)';
+  if(p >= 64) return 'befriedigend';
+  if(p >= 59) return 'befriedigend (–)';
+  if(p >= 54) return 'ausreichend (+)';
+  if(p >= 50) return 'ausreichend';
+  if(p >= 45) return 'ausreichend (–)';
+  if(p >= 38) return 'mangelhaft (+)';
+  if(p >= 30) return 'mangelhaft';
+  if(p >= 23) return 'mangelhaft (–)';
+  return 'ungenügend';
+}
+
+function isFinished(){
+  if(settings.mode === 'lern') return round.q >= settings.n;
+  if(settings.mode === 'survival') return round.lives <= 0;
+  return false;
+}
+
+function showResult(){
+  clearTimeout(round.adv); stopTicker();
+  round.phase = 'done';
+  const mode = settings.mode;
+  const wrong = round.log.filter(x => !x.ok);
+  const again = '<div class="actions" style="justify-content:center">' +
+                '<button id="againBtn" class="primary" style="max-width:260px">Noch einmal</button></div>';
+  let html;
+
+  if(mode === 'lern'){
+    const total = settings.n;
+    const percent = Math.round(round.score / total * 100);
+    const stars = percent >= 90 ? '★★★' : percent >= 70 ? '★★☆' : percent >= 50 ? '★☆☆' : '☆☆☆';
+    html = '<div class="stars" aria-hidden="true">' + stars + '</div>' +
+           '<h2>' + round.score + ' von ' + total + ' richtig</h2>' +
+           '<div class="grade">' + percent + ' % · ' + getGrade(percent) + '</div>' +
+           '<p class="muted">' + (percent === 100 ? 'Fehlerfrei – Glückwunsch! 🎉' :
+                                  percent >= 80 ? 'Sehr gut gemacht!' :
+                                  percent >= 50 ? 'Ordentlich – mit etwas Übung wird es noch besser.' :
+                                                  'Übung macht den Meister. Versuch es gleich noch einmal!') + '</p>';
+    els.bar.style.width = '100%';
+  }else{
+    const key = recKey();
+    const prev = records[key] || 0;
+    const isNew = round.score > prev;
+    if(isNew) records[key] = round.score;
+    const rate = round.q ? Math.round(round.score / round.q * 100) : 0;
+    html = '<div class="stars" aria-hidden="true">' + (isNew ? '🏆' : '🏁') + '</div>' +
+           '<h2>' + round.score + ' richtig' + (mode === 'zeit' ? ' in 60 Sekunden' : '') + '</h2>' +
+           '<div class="grade">' + (isNew ? 'Neuer Rekord!' : (prev ? 'Rekord: ' + prev : '')) + '</div>' +
+           '<p class="muted">' + (mode === 'survival' ? 'Alle Leben verbraucht. ' : '') +
+           round.q + ' Antworten · ' + rate + ' % richtig' + (round.q ? ' · ' + getGrade(rate) : '') + '<br>' +
+           '<small>Rekorde gelten nur, solange diese Seite geöffnet ist.</small></p>';
+  }
+  html += again;
+
+  if(wrong.length){
+    html += '<h3>Diese Noten solltest du noch üben:</h3><ul class="mistakes">';
+    wrong.forEach(x => {
+      html += '<li><b>' + esc(noteName(x.note)) + '</b>' +
+              ' (gesprochen: ' + esc(spokenName(x.note)) + ', ' + (x.note.clef === 'violin' ? 'Violinschlüssel' : 'Bassschlüssel') + ') – deine Antwort: ' + esc(x.given) + '</li>';
+    });
+    html += '</ul>';
+  }
+  els.result.innerHTML = html;
+  els.result.hidden = false;
+  els.play.hidden = true;
+  els.qCount.textContent = 'Fertig!';
+  $('againBtn').addEventListener('click', () => restart(false));
+  $('againBtn').focus({ preventScroll:true });
+}
+
+function next(){
+  if(round.phase !== 'review') return;
+  clearTimeout(round.adv);
+  if(isFinished()) showResult(); else showQuestion();
+}
+
+/* Zeitrennen: Uhr */
+let ticker = null;
+function stopTicker(){ if(ticker){ clearInterval(ticker); ticker = null; } }
+function startTicker(){ stopTicker(); ticker = setInterval(tick, 200); }
+function tick(){
+  if(settings.mode !== 'zeit' || round.phase !== 'ask') return;
+  if(currentLeft() <= 0){ round.tLeft = 0; round.tStart = null; showResult(); }
+  else updateProgress();
+}
+
+/* Startkarte für Zeitrennen und Überlebensmodus */
+function showIntro(){
+  const zeit = settings.mode === 'zeit';
+  const rec = records[recKey()];
+  els.intro.innerHTML =
+    '<div class="stars" aria-hidden="true">' + (zeit ? '⏱' : '❤️❤️❤️') + '</div>' +
+    '<h2>' + (zeit ? 'Zeitrennen' : 'Überlebensmodus') + '</h2>' +
+    '<p class="muted">' + (zeit
+      ? 'Du hast 60 Sekunden. Wie viele Noten erkennst du? Die Uhr hält an, solange du nach einem Fehler die Lösung liest.'
+      : 'Du hast 3 Leben. Jeder Fehler kostet ein Leben. Wie viele Noten schaffst du, bevor alle weg sind?') + '</p>' +
+    (rec ? '<p class="muted">🏆 Rekord in dieser Sitzung: <b>' + rec + '</b></p>' : '') +
+    '<div class="actions" style="justify-content:center"><button id="startBtn" class="primary" style="max-width:260px">Start</button></div>';
+  els.intro.hidden = false;
+  $('startBtn').addEventListener('click', startGame);
+  updateProgress();
+}
+function startGame(){
+  els.intro.hidden = true;
+  els.play.hidden = false;
+  showQuestion(false);
+  if(settings.mode === 'zeit') startTicker();
+}
+
+function restart(fromSettings){
+  if(round) clearTimeout(round.adv);
+  stopTicker();
+  newRound();
+  els.result.hidden = true;
+  updateSettingsUI();
+  if(settings.mode === 'lern'){
+    els.intro.hidden = true;
+    els.play.hidden = false;
+    showQuestion(fromSettings === true);
+  }else{
+    round.phase = 'intro';
+    els.play.hidden = true;
+    showIntro();
+  }
+}
+
+/* ------------------------------------------------------------------
+   Events
+------------------------------------------------------------------- */
+els.check.addEventListener('click', check);
+els.next.addEventListener('click', next);
+
+/* Enter im Eingabefeld = prüfen (Buttons reagieren selbst auf Enter) */
+els.answer.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); check(); } });
+
+document.querySelectorAll('.seg input').forEach(r => {
+  r.addEventListener('change', () => { settings[r.name] = r.value; restart(true); });
+});
+
+/* ------------------------------------------------------------------
+   Start
+------------------------------------------------------------------- */
+buildPickers();
+restart(false);
+
+})();
+</script>
+</body>
+</html>
